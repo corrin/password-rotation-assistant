@@ -53,7 +53,7 @@ def summary(item):
 CATEGORIES = (ItemCategory.LOGIN, ItemCategory.PASSWORD)
 
 
-VERSION = "1.8.9"
+VERSION = "1.8.10"
 
 
 def failure_code(exc):

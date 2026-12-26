@@ -224,7 +224,7 @@ function watchChange(tabId,i,rule) {
           i.modified=result.overview.modified;
           stopWatch();
           if (await save(i,{status:"Awaiting verification",observed:true})) {
-            verifyLogin(tabId,i,origin,label==="Reddit" ? task.user : undefined);
+            verifyLogin(tabId,i,origin,label==="Reddit" || label==="Adobe" ? task.user : undefined);
             render();
           }
           return;

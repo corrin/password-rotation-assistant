@@ -206,6 +206,12 @@ export function signInSignal(token, user, signals) {
         /^log in$/i.test((b.getAttribute("aria-label") || b.textContent).trim()));
       if (buttons.length===1) control=buttons[0];
     }
+    if (!control && ["https://account.adobe.com","https://auth.services.adobe.com"].includes(location.origin)) {
+      const buttons=shown('button,[role=button],input[type=submit]').filter(b=>
+        (!form || b.form===form || form.contains(b)) &&
+        /^continue$/i.test((b.getAttribute("aria-label") || b.textContent || b.value || "").trim()));
+      if (buttons.length===1) control=buttons[0];
+    }
     if (control && (globalThis.rotationAttempt!==token || globalThis.rotationControl!==control)) {
       globalThis.rotationAttempt=token;
       globalThis.rotationControl=control;
@@ -220,8 +226,16 @@ export function signInSignal(token, user, signals) {
     return "password";
   }
   if (passwords.length || shown('input[autocomplete=one-time-code]').length) return "unknown";
-  if (user) return roots.some(root=>[...root.querySelectorAll("shreddit-app[username]")].some(app=>app.getAttribute("username").toLowerCase()===user) ||
-    [...root.querySelectorAll('header a[href], a[href*="/user/"][href*="/communities"]')].some(a=>a.origin===location.origin && (a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user || (a.textContent.trim()==="Manage Communities" && a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user+"/communities")))) ? "authenticated" : "unknown";
+  if (user) {
+    if (location.origin==="https://account.adobe.com") {
+      const labels=shown('account-menu-trigger,header [aria-label],[data-testid="account-email"],[data-testid="email"]')
+        .map(el=>[el.getAttribute("aria-label"),el.innerText].join(" "));
+      const users=new Set(labels.flatMap(text=>text.toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || []));
+      return users.size===1 && users.has(user.toLowerCase()) ? "authenticated" : "unknown";
+    }
+    return roots.some(root=>[...root.querySelectorAll("shreddit-app[username]")].some(app=>app.getAttribute("username").toLowerCase()===user) ||
+      [...root.querySelectorAll('header a[href], a[href*="/user/"][href*="/communities"]')].some(a=>a.origin===location.origin && (a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user || (a.textContent.trim()==="Manage Communities" && a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user+"/communities")))) ? "authenticated" : "unknown";
+  }
   if (signals && shown('button,a,[role=menuitem]').some(el=>new RegExp(signals.signedOut,"i").test((el.getAttribute("aria-label")||el.textContent).trim())))
     return "authenticated";
   return "unknown";

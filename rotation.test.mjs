@@ -78,3 +78,15 @@ test("settings and release metadata agree",async()=>{
   assert.ok(changed.test("Password changed successfully."));
   assert.ok(!changed.test("Password was not changed."));
 });
+
+import {adobeRoute} from "./rotation/model.js";
+test("Adobe uses the same host for initial sign-in and password verification",()=>{
+  const rule=lookup("adobe.com");
+  const url="https://auth.services.adobe.com/";
+  assert.equal(adobeRoute(url,rule,{opened:false}),"sign-in");
+  assert.equal(adobeRoute(url,rule,{opened:true}),"away");
+  const change={opened:true,user:"case@example.invalid",phase:"current"};
+  assert.equal(adobeRoute(url,rule,change),"change");
+  assert.equal(adobeRoute("https://other.adobe.com/",rule,change),"away");
+  assert.equal(adobeRoute("https://auth.services.adobe.com.invalid/",rule,{}),"away");
+});

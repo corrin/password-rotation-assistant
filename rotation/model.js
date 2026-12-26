@@ -7,6 +7,13 @@ const stages = {
 };
 export const reasons = Object.keys(stages);
 
+export function adobeRoute(url, rule, task) {
+  const page = new URL(url);
+  if (page.protocol !== "https:" || !page.hostname.endsWith(".adobe.com")) return "away";
+  if (!task.opened && !task.phase) return "sign-in";
+  return rule.identityHosts.includes(page.hostname) && task.user && task.phase ? "change" : "away";
+}
+
 export function destination(site, rule) {
   return rule.settingsUrl || site.url;
 }

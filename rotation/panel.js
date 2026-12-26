@@ -1,4 +1,4 @@
-import {adobeStep, destination, draft, publicDomain, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
+import {adobeRoute, adobeStep, destination, draft, publicDomain, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
 
 const $ = id => document.getElementById(id);
 const signals = await (await fetch("signals.json")).json();
@@ -119,8 +119,13 @@ function watchChange(tabId,i,rule) {
       if (watch!==task) return;
       if (!tab.active || tab.status==="loading") return;
       if (new URL(tab.url).origin!==origin) {
-        if (rule.identityHosts?.includes(webHost(tab.url)) && new URL(tab.url).protocol==="https:") {
-          if (!task.user || !task.phase) return halt("Could not confirm the Adobe account. Nothing submitted.");
+        const route=rule.name==="adobe.com" ? adobeRoute(tab.url,rule,task) : "away";
+        if (route==="sign-in") {
+          task.signingIn=true;
+          if ($("hint")) $("hint").textContent="Sign in to Adobe with 1Password. Keep this tab open.";
+          return;
+        }
+        if (route==="change") {
           const phase=task.phase;
           const [view]=await chrome.scripting.executeScript({target:{tabId},func:adobeStep,args:[phase]});
           if (watch!==task || view.result==="waiting") return;
@@ -146,9 +151,11 @@ function watchChange(tabId,i,rule) {
           if ($("hint")) $("hint").textContent=current ? "Waiting for Adobe to verify your identity..." : "Waiting for Adobe to confirm the change...";
           return;
         }
-        if (task.opened || rule.name!=="adobe.com" || !webHost(tab.url).endsWith(".adobe.com")) return halt("Left settings. Password change unconfirmed.");
-        if ($("hint")) $("hint").textContent="Complete Adobe sign-in with 1Password. Waiting for account.adobe.com.";
-        return;
+        return halt("Left settings. Password change unconfirmed.");
+      }
+      if (task.signingIn) {
+        task.signingIn=false;
+        task.started=Date.now();
       }
       const [result]=await chrome.scripting.executeScript({
         target:{tabId},func:assistChange,args:[!task.opened,rule.name,task.attempt,null,signals]
@@ -301,7 +308,7 @@ async function observeTab(force=false) {
   host = next;
   $("search").value="";
   $("filter").value="Active";
-  choice = null;
+  choice = watch && watch.tabId===tab?.id ? watch.item.key : null;
   message("");
   render();
 }

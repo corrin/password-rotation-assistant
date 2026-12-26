@@ -68,6 +68,20 @@ Use `offline_batch.py rebuild` to recompile registered Chrome files and compare 
 
 `offline_batch.py benchmark` runs at least 2,000 imports, cycling through the registered sources. The count measures offline compilation throughput. Distinct websites and full browser runs require separate measurements.
 
+### Replay one recording locally
+
+From a source checkout with Playwright Chromium installed, run this PowerShell command.
+
+```powershell
+.\.venv\Scripts\python offline_batch.py sandbox "$env:LOCALAPPDATA\RotationAssistant\captures\adobe.com\001\flow.json"
+```
+
+This command reads the file without registering a ledger entry. It uses a disposable offline context, projects recorded field identifiers and labels, and reproduces recorded navigation boundaries on intercepted origins. The page contains only the controls used by the recording. The sandbox never loads the site's scripts, request bodies, cookies or recorded password values into the page. Every field uses a disposable local marker. An unexpected request is aborted.
+
+The Adobe current-password and replacement steps run the extension's own `adobeStep` function. The shared driver handles the other recorded controls. An exact click and matching field values are required before advancing the model. The model follows the observed replacement through the second login. An unknown branch stops with `UNRECORDED`.
+
+`SEQUENCE_PASS` covers those actions. Chrome Recorder provides no HTTP response bodies, complete DOM, cookie invalidation or assertion for the Adobe success toast. The simulator cannot establish those outcomes, the menu identity check or 1Password persistence. It never joins another session's network archive to the recording.
+
 The daily run rechecks source files and replays each imported sequence once with disposable markers in an offline browser. `SEQUENCE_PASS` covers the recorded path through the controls. It contributes zero rotations. A navigation event cannot prove the server accepted a password, invalidated a session or rejected the former password. Unobserved branches remain untested.
 
 `rotation_patterns.Observer` records an instrumented Playwright QA session. Create one observer per run with a private path, site label and unique run ID. Wrap each action with `observe(button, fields, perform, outcome)`. Supply the button locator, participating field locators, a callable that performs the action and waits for the resulting screen, and the resulting message or navigation locator. Pass other observed button locators as `alternatives=` when available. The driver receives the controls in sorted order and the model checks its choice against the recorded edge. Use a fresh context for verification. Keep registration separate. The observer writes `observations/1` JSON containing control descriptions, result text, context numbers and elapsed milliseconds. Keep these files outside Git. Labels and results can reveal private data. This requires QA instrumentation and does not capture arbitrary manual browsing.

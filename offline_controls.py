@@ -82,6 +82,8 @@ def render(page, controls):
 
 
 class OfflineBrowser:
+    click_events = False
+
     def __init__(self, browser, model):
         self.browser, self.model = browser, model
         self.context = None
@@ -96,11 +98,14 @@ class OfflineBrowser:
             self.context.close()
             self.context = None
 
+    def route(self, route):
+        self.requests.append(route.request.resource_type)
+        route.abort()
+
     def fresh(self):
         self.close()
-        self.context = self.browser.new_context(offline=True, java_script_enabled=False, service_workers="block")
-        self.context.route("**/*", lambda route: route.abort())
-        self.context.on("request", lambda req: self.requests.append(req.resource_type))
+        self.context = self.browser.new_context(offline=True, java_script_enabled=self.click_events, service_workers="block")
+        self.context.route("**/*", self.route)
         self.page = self.context.new_page()
         self.page.set_default_timeout(2000)
         self.show(self.model.entry())
@@ -115,12 +120,17 @@ class OfflineBrowser:
         return set(self.page.locator("[data-testid]").evaluate_all("els => els.map(e => e.dataset.testid)")) | set(
             self.page.locator("output").all_text_contents())
 
-    def act(self, action, fields):
+    def interact(self, action, fields):
         for role, value in fields.items():
             self.page.get_by_test_id(role).fill(value)
+        self.page.get_by_test_id(action).click()
+
+    def act(self, action, fields):
+        self.interact(action, fields)
         actual = {field.get_attribute("data-testid"): field.input_value()
                   for field in self.page.locator("input").all()}
-        self.page.get_by_test_id(action).click()
+        if actual != fields:
+            raise Unrecorded("submitted fields differ from requested values")
         self.show(self.model.transition(action, actual))
         if self.requests:
             raise RuntimeError("Unexpected network request")

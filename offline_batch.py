@@ -13,6 +13,7 @@ import win32crypt
 from playwright.sync_api import sync_playwright
 
 import rotation_recording as evidence
+from rotation_sandbox import Sandbox
 from rotation_corpus import Coverage, describe_coverage, rebuild
 from offline_controls import Model, OfflineBrowser, disposable, exercise
 
@@ -107,21 +108,20 @@ def sequences(db):
 def check_sequences(db, browser, day):
     passed = True
     for key, data in sequences(db):
-        trace = evidence.sequence(data)
-        model = Model(trace, "case@example.invalid", disposable())
-        ui = OfflineBrowser(browser, model)
+        sources = db.execute("SELECT path FROM sources WHERE recording=? ORDER BY path", (key,)).fetchall()
         try:
-            exercise(ui, model.account, model.password, disposable(), None, sequence_only=True)
-            if len(model.visited) != len(trace.steps):
-                raise evidence.Unrecorded("incomplete sequence")
+            if not sources:
+                raise evidence.Unrecorded("missing source")
+            for path, in sources:
+                sandbox = Sandbox(browser, Path(path))
+                if sandbox.model.recording.run != key:
+                    raise evidence.Unrecorded("source mismatch")
+                sandbox.play()
             result = "SEQUENCE_PASS"
-        except evidence.Unrecorded:
+        except evidence.Unrecorded as error:
+            print("UNRECORDED", key, str(error))
             result = "UNRECORDED"
             passed = False
-        finally:
-            ui.close()
-        if ui.requests:
-            raise RuntimeError("Offline isolation failure")
         name = data["site"] + " " + key
         with db:
             db.execute("INSERT OR REPLACE INTO form_checks VALUES(?,?,?)", (day, name, result))
@@ -257,11 +257,31 @@ def launch(pw):
 def main():
     import msvcrt
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["run","report","audit","import","inspect","rebuild","benchmark"])
+    parser.add_argument("command", choices=["run","report","audit","import","inspect","sandbox","rebuild","benchmark"])
     parser.add_argument("file", nargs="?", type=Path)
     args = parser.parse_args()
-    if (args.command in {"inspect", "import"}) != bool(args.file):
-        parser.error("inspect and import require one JSON file. Other commands take no file.")
+    if (args.command in {"inspect", "import", "sandbox"}) != bool(args.file):
+        parser.error("inspect, sandbox and import require one JSON file. Other commands take no file.")
+    if args.command == "sandbox":
+        try:
+            with sync_playwright() as pw:
+                browser = launch(pw)
+                try:
+                    sandbox = Sandbox(browser, args.file)
+                    sandbox.play()
+                    print("SEQUENCE_PASS", len(sandbox.model.visited), "actions,",
+                          len(sandbox.navigations), "recorded navigations,",
+                          len(sandbox.extension_steps), "extension submissions")
+                    for index, action in sandbox.session_events:
+                        print("Step", index, action)
+                    print("UNRECORDED server responses, change confirmation and fresh-session proof")
+                finally:
+                    browser.close()
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, StopIteration):
+            raise SystemExit("UNRECORDED malformed Chrome recording")
+        except evidence.Unrecorded as error:
+            raise SystemExit("UNRECORDED " + str(error))
+        return
     LAB.mkdir(exist_ok=True, parents=True)
     with (LAB / "batch.lock").open("a+b") as lock, closing(open_db(LAB)) as db:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)

@@ -5,7 +5,7 @@
 | Website | Evidence available | Next missing evidence |
 |---|---|---|
 | GitHub | Chrome export 001 passed offline sequence replay after shared changes. Its 45 steps yield 15 actions including a second menu, confirmation on sign-out and explicit return to login. | The change submit navigated back to security settings. No recorded success message, fresh browser context or previous-password rejection. |
-| Adobe | Chrome export 001, 23 steps and 13 actions. Split sign-in, separate current-password verification and a two-field change form passed offline replay after tuning. | Missing explicit change response, fresh-context verification and negative outcomes |
+| Adobe | Chrome export 001, 23 steps and 13 actions. Seven web navigations and 13 actions replay offline. The extension drives the two password forms. Sign-ins and sign-outs use the shared driver. | Missing explicit change response, fresh-context verification and negative outcomes |
 | Reddit | Chrome export 001 passed offline sequence replay. Its 40 steps yield 10 actions with matching field values and four observed navigations. | Missing explicit change result and independent verification. The export records actions and navigation, without a fresh browser context or a rejection of the previous password. |
 | Mozilla | No workflow evidence | Confirm a suitable practice login |
 | WordPress.com | Upstream WordPress form sample only. Hosted service match unverified. | Confirm the hosted account workflow |

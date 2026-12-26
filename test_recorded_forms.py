@@ -52,7 +52,7 @@ class RecordedForms(unittest.TestCase):
                         headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'"}))
                     page.goto(url)
                     model = Path(__file__).with_name("rotation").joinpath("model.js").read_text(encoding="utf8")
-                    functions = model[model.index("export function assistChange"):].replace("export function", "function")
+                    functions = model[model.index("export function assistChange"):].replace("export ", "")
                     call = ('signInSignal("offline", null)' if reddit_path == "login/" else
                             'assistChange(false, "reddit.com", "offline", null)')
                     signal = page.evaluate("() => {" + functions + "\nreturn " + call + "}")

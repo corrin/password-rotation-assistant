@@ -53,7 +53,7 @@ def summary(item):
 CATEGORIES = (ItemCategory.LOGIN, ItemCategory.PASSWORD)
 
 
-VERSION = "1.8.7"
+VERSION = "1.8.8"
 
 
 def failure_code(exc):
@@ -151,6 +151,7 @@ def activate_login(account, vault, item_id, attempt, nonce):
 
 
 PENDING = "Pending Reddit password"
+ADOBE_PENDING = "Pending Adobe password"
 
 
 def generate_password(attempt):
@@ -159,13 +160,13 @@ def generate_password(attempt):
             includeDigits=True, includeSymbols=True, length=24))).password
 
 
-async def stage_password(client, item, attempt):
+async def stage_password(client, item, attempt, title=PENDING):
     generated = generate_password(attempt)
-    item.fields.append(ItemField(id=token_hex(12), title=PENDING,
+    item.fields.append(ItemField(id=token_hex(12), title=title,
                                  fieldType=ItemFieldType.CONCEALED, value=generated))
     with attempt.operation("sdk_pending_write"):
         saved = await client.items.put(item)
-        candidate, = [f for f in saved.fields if f.title == PENDING]
+        candidate, = [f for f in saved.fields if f.title == title]
         if candidate.value != generated or candidate.field_type != ItemFieldType.CONCEALED:
             raise ValueError("stage")
     return saved, generated
@@ -186,7 +187,7 @@ async def save_password(client, item, password, pending, attempt):
     return saved
 
 
-async def reddit_change(client, request, staged, restored, attempt):
+async def change_login(client, request, staged, restored, attempt):
     key = request["vault"], request["id"]
     with attempt.operation("sdk_get"):
         item = await client.items.get(*key)
@@ -196,22 +197,41 @@ async def reddit_change(client, request, staged, restored, attempt):
     if not passwords:
         raise ValueError("missing_password")
     password, = passwords
-    pending = [f for f in item.fields if f.title == PENDING]
-    if request["action"] == "prepare":
+    site = request.get("site", "reddit.com")
+    if site not in ("adobe.com", "reddit.com"):
+        raise ValueError("site")
+    adobe = site == "adobe.com"
+    title = ADOBE_PENDING if adobe else PENDING
+    pending = [f for f in item.fields if f.title in (PENDING, ADOBE_PENDING)]
+    token = (site, request["token"])
+    if request["action"] == "commit":
+        if staged.get(key) != (token, item.version, "prepared") or len(pending) != 1 or pending[0].title != title:
+            raise ValueError("conflict")
+    else:
         if pending:
             raise ValueError("pending")
-        if not any(urlsplit(s["url"]).hostname == "www.reddit.com" or
-                   (s["domain"] == "reddit.com" and s["subdomains"]) for s in summary(item)["sites"]):
+        target = "account.adobe.com" if adobe else "www.reddit.com"
+        if not any(urlsplit(s["url"]).hostname == target or
+                   (s["domain"] == site and s["subdomains"]) for s in summary(item)["sites"]):
             raise ValueError("site")
-        username = next((f.value for f in item.fields if f.id == "username" and f.value), restored.get(key))
-        if not username or username.lower().removeprefix("u/") != request["user"].lower():
+        username = next((f.value for f in item.fields if f.id == "username" and f.value),
+                        None if adobe else restored.get(key))
+        expected = username.lower() if username else ""
+        if not adobe:
+            expected = expected.removeprefix("u/")
+        if not expected or expected != request["user"].lower():
             raise ValueError("identity")
+        if request["action"] == "verify_current":
+            if not adobe or (key in staged and staged[key][0] == token):
+                raise ValueError("conflict")
+            staged[key] = (token, item.version, "current")
+            return dict(current=password.value)
+        if adobe and staged.get(key) != (token, item.version, "current"):
+            raise ValueError("conflict")
         current = password.value
-        saved, generated = await stage_password(client, item, attempt)
-        staged[key] = (request["token"], saved.version)
-        return dict(current=current, replacement=generated)
-    if staged.get(key) != (request["token"], item.version):
-        raise ValueError("conflict")
+        saved, generated = await stage_password(client, item, attempt, title)
+        staged[key] = (token, saved.version, "prepared")
+        return dict(replacement=generated) if adobe else dict(current=current, replacement=generated)
     saved = await save_password(client, item, password, pending, attempt)
     del staged[key]
     return dict(overview=summary(saved))
@@ -316,11 +336,11 @@ async def serve():
                       "code": failure_code(error), "attempt": attempt.id})
                 continue
             request["action"] = "check"
-        if request.get("action") in ("prepare", "commit"):
+        if request.get("action") in ("verify_current", "prepare", "commit"):
             stage = request["action"]
             attempt.log(stage)
             try:
-                result = await reddit_change(client, request, staged, restored, attempt)
+                result = await change_login(client, request, staged, restored, attempt)
             except Exception as error:
                 step = attempt.stage
                 attempt.log(stage, "failed", error)

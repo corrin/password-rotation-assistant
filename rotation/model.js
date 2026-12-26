@@ -158,12 +158,21 @@ export function assistChange(mayOpen, site, token, change, signals) {
     if (reddit) return /^Open modal to change setting: Password$/i.test((b.getAttribute("aria-label") || b.textContent).trim());
     if (/^change password$/i.test(b.getAttribute("aria-label") || b.textContent.trim())) return true;
     if (!/^change$/i.test(b.textContent.trim())) return false;
+    if (b.closest('[data-testid="password"]') || b.matches('[data-testid="password"]')) return true;
     const section = b.closest("section,article,[role=region],li");
     if (!section || section.querySelectorAll("button").length!==1) return false;
     const headings = section.querySelectorAll("h1,h2,h3,h4,[role=heading]");
     return headings.length===1 && /^password$/i.test(headings[0].textContent.trim());
   });
   if (buttons.length!==1) return reddit ? (buttons.length ? "unknown" : "waiting") : "manual";
+  if (site==="adobe.com") {
+    const labels=all('account-menu-trigger,header [aria-label],[data-testid="account-email"],[data-testid="email"]')
+      .filter(visible).map(el=>[el.getAttribute("aria-label"),el.innerText].join(" "));
+    const users=new Set(labels.flatMap(text=>text.toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || []));
+    if (users.size!==1) return "identity";
+    buttons[0].click();
+    return {opened:true,user:[...users][0]};
+  }
   buttons[0].click();
   return "opened";
 }
@@ -209,4 +218,42 @@ export function signInSignal(token, user, signals) {
   if (signals && shown('button,a,[role=menuitem]').some(el=>new RegExp(signals.signedOut,"i").test((el.getAttribute("aria-label")||el.textContent).trim())))
     return "authenticated";
   return "unknown";
+}
+
+// Runs in the isolated world of the selected Adobe document. The two screens
+// share PasswordChange-PasswordField, including during client-side navigation.
+export async function adobeStep(phase, value) {
+  if (location.origin !== "https://auth.services.adobe.com" || document.hidden) return "away";
+  const visible = el => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+  const shown = selector => [...document.querySelectorAll(selector)].filter(visible);
+  if (shown('[role=alert],[aria-invalid=true]').some(el=>el.textContent.trim() || el.matches('[aria-invalid=true]')))
+    return "error";
+  const fields = shown('input[type=password]');
+  if (!fields.length) return "waiting";
+  const first = fields.find(el=>el.id==="PasswordChange-PasswordField");
+  const repeat = fields.find(el=>el.id==="PasswordChange-PasswordRepeatField");
+  if (!first || fields.length!==(repeat ? 2 : 1)) return "unknown";
+  const screen = repeat ? "new" : "current";
+  if (screen!==phase) return "waiting";
+  const label = repeat ? "Update Password" : "Continue";
+  const buttons = shown('button,[role=button],input[type=submit]').filter(el=>
+    (el.getAttribute("aria-label") || el.innerText || el.value || "").trim()===label);
+  if (buttons.length!==1 || fields.some(el=>el.disabled || el.readOnly)) return "waiting";
+  if (!value) return screen;
+  const button=buttons[0];
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;
+  for (const field of fields) {
+    set.call(field,value);
+    for (const type of ["input","change"]) field.dispatchEvent(new Event(type,{bubbles:true,composed:true}));
+  }
+  for (let n=0;n<40;n++) {
+    await new Promise(resolve=>setTimeout(resolve,100));
+    if (document.hidden || !visible(button) || fields.some(el=>!visible(el) || el.value!==value || !el.validity.valid)
+        || shown('[aria-invalid=true],[role=alert]').some(el=>el.textContent.trim() || el.matches('[aria-invalid=true]'))) return "error";
+    if (!button.disabled && button.getAttribute("aria-disabled")!=="true") {
+      button.click();
+      return "submitted";
+    }
+  }
+  return "error";
 }

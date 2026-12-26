@@ -21,7 +21,7 @@ You choose the Chrome profile, approve access in 1Password and decide when to st
 | Website | Preview assistance | Offline action replay | Verified live rotation |
 |---|---|---|---|
 | Reddit | Change dialog and 1Password update for an existing signed-in session | Passed | Pending |
-| Adobe | Security page and guided identity check | Passed | Pending |
+| Adobe | Signed-in account check, two-step change and 1Password update (experimental) | Passed | Pending |
 | GitHub | Password settings and guided form | Passed | Pending |
 | Other websites | Opens the saved site for a manual change | Untested | Pending |
 

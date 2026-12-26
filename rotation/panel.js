@@ -1,4 +1,4 @@
-import {destination, draft, publicDomain, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
+import {adobeStep, destination, draft, publicDomain, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
 
 const $ = id => document.getElementById(id);
 const signals = await (await fetch("signals.json")).json();
@@ -106,7 +106,7 @@ function watchChange(tabId,i,rule) {
   const halt = reason => {
     if (watch!==task) return;
     stopWatch();
-    message(reason+(task.staged ? " Check Pending Reddit password in 1Password before retrying." : ""));
+    message(reason+(task.staged ? " Check Pending "+label+" password in 1Password before retrying." : ""));
     render();
   };
   task.halt=halt;
@@ -120,11 +120,30 @@ function watchChange(tabId,i,rule) {
       if (!tab.active || tab.status==="loading") return;
       if (new URL(tab.url).origin!==origin) {
         if (rule.identityHosts?.includes(webHost(tab.url)) && new URL(tab.url).protocol==="https:") {
-          const [view]=await chrome.scripting.executeScript({target:{tabId},func:()=>Array.from(
-            document.querySelectorAll("input[type=password]")).filter(el=>el.getClientRects().length).length});
-          if (task!==watch) return;
-          if (view.result>=2) task.formSeen=true;
-          if ($("hint")) $("hint").textContent="Complete the identity check and password update with 1Password.";
+          if (!task.user || !task.phase) return halt("Could not confirm the Adobe account. Nothing submitted.");
+          const phase=task.phase;
+          const [view]=await chrome.scripting.executeScript({target:{tabId},func:adobeStep,args:[phase]});
+          if (watch!==task || view.result==="waiting") return;
+          if (view.result!==phase) return halt("Adobe showed a warning or an unexpected form. Check the tab.");
+          const current=phase==="current";
+          const data=await requestItem(i,current ? "verify_current" : "prepare",
+            {site:rule.name,token:task.attempt,user:task.user});
+          if (watch!==task) return;
+          const value=current ? data?.current : data?.replacement;
+          if (!value) {
+            if (data?.failed==="identity") return halt("The Adobe account does not match this login.");
+            if (data?.failed==="pending") return halt("Review the pending password in 1Password before retrying.");
+            return halt("Could not prepare this step in 1Password. The password update was not submitted.");
+          }
+          task.staged=!current;
+          task.phase=current ? "new" : "submitted";
+          const [sent]=await chrome.scripting.executeScript({
+            target:{tabId,documentIds:[view.documentId]},func:adobeStep,args:[phase,value]
+          });
+          if (watch!==task) return;
+          if (sent?.result!=="submitted") return halt("Adobe submission unconfirmed. Check the website.");
+          task.formSeen=!current;
+          if ($("hint")) $("hint").textContent=current ? "Waiting for Adobe to verify your identity..." : "Waiting for Adobe to confirm the change...";
           return;
         }
         if (task.opened || rule.name!=="adobe.com" || !webHost(tab.url).endsWith(".adobe.com")) return halt("Left settings. Password change unconfirmed.");
@@ -141,7 +160,16 @@ function watchChange(tabId,i,rule) {
         port.postMessage({action:"reddit_event",stage:signal});
       }
       if (label==="Reddit" && new URL(tab.url).pathname.startsWith("/login")) return halt("Sign in to Reddit, then try again.");
-      if (signal==="identity") return halt("Could not identify the signed-in Reddit account.");
+      if (signal==="identity" && label==="Adobe" && Date.now()-task.started<10000) return;
+      if (signal==="identity") return halt("Could not identify the signed-in "+label+" account.");
+      if (rule.name==="adobe.com" && signal?.opened) {
+        task.user=signal.user;
+        task.opened=task.locked=true;
+        task.phase="current";
+        $("browse").inert=$("sort").disabled=$("refresh").disabled=true;
+        render();
+        return;
+      }
       if (label==="Reddit" && signal?.user) {
         if (task.staged) return halt("Reddit changed the form. Submission unconfirmed.");
         task.user=signal.user;
@@ -175,21 +203,21 @@ function watchChange(tabId,i,rule) {
         if (!task.formSeen) return halt("Unexpected success message. Check which account changed.");
         clearInterval(task.interval);
         task.nonce=++sequence;
-        if (label==="Reddit") {
-          if (!task.staged) return halt("Unexpected Reddit confirmation.");
-          if ($("hint")) $("hint").textContent="Reddit accepted the change. Saving in 1Password…";
-          const result=await requestItem(i,"commit",{token:task.attempt});
+        if (label==="Reddit" || label==="Adobe") {
+          if (!task.staged) return halt("Unexpected "+label+" confirmation.");
+          if ($("hint")) $("hint").textContent=label+" accepted the change. Saving in 1Password…";
+          const result=await requestItem(i,"commit",{token:task.attempt,site:rule.name});
           if (watch!==task) return;
           if (result?.failed==="sdk_password_readback") {
             task.staged=false;
-            return halt("Reddit accepted the change. 1Password accepted the update, but the saved password could not be verified. Stay signed in. Log reference "+result.attempt+".");
+            return halt(label+" accepted the change. 1Password accepted the update, but the saved password could not be verified. Stay signed in. Log reference "+result.attempt+".");
           }
-          if (result?.overview?.id!==i.id) return halt("Reddit changed the password. 1Password update unconfirmed."+
+          if (result?.overview?.id!==i.id) return halt(label+" changed the password. 1Password update unconfirmed."+
             (result?.attempt ? " Log reference "+result.attempt+"." : ""));
           i.modified=result.overview.modified;
           stopWatch();
           if (await save(i,{status:"Awaiting verification",observed:true})) {
-            verifyLogin(tabId,i,origin,task.user);
+            verifyLogin(tabId,i,origin,label==="Reddit" ? task.user : undefined);
             render();
           }
           return;
@@ -210,7 +238,7 @@ function watchChange(tabId,i,rule) {
       if (hints[signal] && $("hint")) $("hint").textContent=hints[signal];
     } catch { halt("Cannot monitor the settings tab. Password change unconfirmed."); }
     finally { task.busy=false; }
-  },label==="Reddit" ? 500 : 1500);
+  },label==="GitHub" ? 1500 : 350);
 }
 
 let host = "", choice, saving = false, epoch=0;
@@ -239,7 +267,7 @@ function select(parent, label, values) {
   return node;
 }
 function disconnect(text="Disconnected.", setup=false) {
-  if (watch?.staged) text+=" Check Pending Reddit password in 1Password before retrying.";
+  if (watch?.staged) text+=" Check Pending "+watch.label+" password in 1Password before retrying.";
   $("setup").hidden=!setup;
   $("setup").open=setup;
   stopWatch();
@@ -484,7 +512,7 @@ function draw(i, matches) {
     el(card,"p","Add a website in 1Password to change this password.");
   } else if (watch?.item===i) {
     if (watch.token) {
-      if (rule.name==="reddit.com") el(card,"p","Password changed and saved in 1Password. Watching for a fresh sign-in to verify it.");
+      if (["reddit.com","adobe.com"].includes(rule.name)) el(card,"p","Password changed and saved in 1Password. Watching for a fresh sign-in to verify it.");
       else el(card,"p",(s.observed ? "Site reported success. " : "")+
         "Sign out and sign back in using the new password. Watching for a fresh sign-in…");
     } else {

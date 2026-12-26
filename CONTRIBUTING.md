@@ -1,4 +1,4 @@
-# Contributing to Rotation Assistant
+# Contributing to Password Rotation Assistant
 
 You can help without writing code. If a website follows a different sequence, describe the first difference using the **Website compatibility** issue form. Check existing issues for the same pattern first. Only name a website if you are comfortable making that association public.
 

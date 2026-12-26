@@ -21,7 +21,7 @@ class ImportTests(TestCase):
         self.check_sequence("adobe.com", [5, 7, 8, 9, 10, 12, 15, 16, 17, 19, 21, 22, 23])
 
     def check_sequence(self, site, indices):
-        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "RotationAssistant" / "captures"
+        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "PasswordRotationAssistant" / "captures"
         path = root / site / "001" / "flow.json"
         if not path.exists():
             self.skipTest("Private Chrome export unavailable")
@@ -59,7 +59,7 @@ class ImportTests(TestCase):
                 self.assertEqual(lab.daily(db, date.today()), 0)
 
     def test_operation_coverage(self):
-        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "RotationAssistant" / "captures"
+        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "PasswordRotationAssistant" / "captures"
         paths = [root / site / "001" / "flow.json" for site in ("reddit.com", "github.com")]
         if not all(path.exists() for path in paths):
             self.skipTest("Private exports unavailable")
@@ -86,7 +86,7 @@ class ImportTests(TestCase):
                 evidence.read(Path("input" + suffix))
 
     def test_partial_chrome_export(self):
-        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "RotationAssistant" / "captures"
+        root = Path(os.environ.get("LOCALAPPDATA", ".")) / "PasswordRotationAssistant" / "captures"
         path = root / "toolshop-20261225-100444" / "flow.json"
         if not path.exists():
             self.skipTest("Private Chrome export unavailable")

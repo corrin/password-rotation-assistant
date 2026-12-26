@@ -1,7 +1,7 @@
 param([string]$ExtensionId, [string]$Account, [switch]$Remove, [switch]$Check, [switch]$Prepare)
 $ErrorActionPreference = "Stop"
-$dir = Join-Path $env:LOCALAPPDATA 'RotationAssistant'
-$key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.opcleanup.rotation'
+$dir = Join-Path $env:LOCALAPPDATA 'PasswordRotationAssistant'
+$key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.passwordrotationassistant.rotation'
 $manifest = Join-Path $dir 'host.json'
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 $accountFile = Join-Path $dir 'account.txt'
@@ -55,8 +55,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllText((Join-Path $dir 'account.txt'), $Account.Trim(), $utf8)
 $json = @{
-    name='com.opcleanup.rotation'
-    description='Rotation Assistant'
+    name='com.passwordrotationassistant.rotation'
+    description='Password Rotation Assistant'
     path=(Join-Path $PSScriptRoot 'rotation-host.cmd')
     type='stdio'
     allowed_origins=@("chrome-extension://$ExtensionId/")

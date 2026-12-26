@@ -17,7 +17,7 @@ from rotation_sandbox import Sandbox
 from rotation_corpus import Coverage, describe_coverage, rebuild
 from offline_controls import Model, OfflineBrowser, disposable, exercise
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "RotationAssistant"
+ROOT = Path(os.environ["LOCALAPPDATA"]) / "PasswordRotationAssistant"
 LAB = ROOT / "offline"
 TARGET = 10
 sqlite3.register_adapter(date, date.isoformat)

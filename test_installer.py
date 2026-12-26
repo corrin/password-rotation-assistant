@@ -45,7 +45,7 @@ class Installer(unittest.TestCase):
                 run("-Remove")
                 run("-Remove")
                 self.assertFalse(json.loads(run("-Check", expected=1))["ok"])
-                self.assertFalse((Path(tmp)/"RotationAssistant/host.json").exists())
+                self.assertFalse((Path(tmp)/"PasswordRotationAssistant/host.json").exists())
             finally:
                 try:
                     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)

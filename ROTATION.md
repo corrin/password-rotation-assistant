@@ -1,6 +1,6 @@
-# Password Rotation Assistant for 1Password
+# Password Rotation Assistant
 
-Source and licence ? [corrin/op-cleanup](https://github.com/corrin/op-cleanup) ? [GPL-3.0-only](LICENSE)
+Source and licence ? [corrin/password-rotation-assistant](https://github.com/corrin/password-rotation-assistant) ? [GPL-3.0-only](LICENSE)
 
 The [product brief](ROTATION-BRIEF.md) defines the daily target and acceptance criteria. This guide covers the current preview.
 
@@ -42,9 +42,9 @@ Sort, search and filter in **Login queue**. **Review related logins** compares e
 
 ## Privacy and removal
 
-There is no analytics or inventory upload. The Windows helper stores your account name and host configuration under `%LOCALAPPDATA%\RotationAssistant`. The panel receives vault identifiers, item IDs, titles, saved web addresses and modification dates while connected. During Reddit or Adobe rotation the helper receives the account identifier. Passwords pass through the panel in memory via native messaging and the isolated form script to the selected service. The extension does not persist or log password values. Chrome local storage retains an account hash, vault and item identifiers, progress, verification dates, reason codes, selected site origins and sort preferences until removal. These are local metadata, not encrypted vault storage.
+There is no analytics or inventory upload. The Windows helper stores your account name and host configuration under `%LOCALAPPDATA%\PasswordRotationAssistant`. The panel receives vault identifiers, item IDs, titles, saved web addresses and modification dates while connected. During Reddit or Adobe rotation the helper receives the account identifier. Passwords pass through the panel in memory via native messaging and the isolated form script to the selected service. The extension does not persist or log password values. Chrome local storage retains an account hash, vault and item identifiers, progress, verification dates, reason codes, selected site origins and sort preferences until removal. These are local metadata, not encrypted vault storage.
 
-Opening a site contacts that site. Choosing **Open public draft on GitHub** sends the stage, issue category, extension version and optional domain shown in the preview to GitHub in the URL, which may also appear in browser history. GitHub receives normal request metadata. Submission is a separate action under your public GitHub identity. Avoid private sites and sensitive details. Add optional comments on GitHub. Use **Keep on this device** to record a local issue instead. Manage published issues on [GitHub](https://github.com/corrin/op-cleanup/issues).
+Opening a site contacts that site. Choosing **Open public draft on GitHub** sends the stage, issue category, extension version and optional domain shown in the preview to GitHub in the URL, which may also appear in browser history. GitHub receives normal request metadata. Submission is a separate action under your public GitHub identity. Avoid private sites and sensitive details. Add optional comments on GitHub. Use **Keep on this device** to record a local issue instead. Manage published issues on [GitHub](https://github.com/corrin/password-rotation-assistant/issues).
 
 Remove the extension in Chrome to clear progress. Run `.\rotation-setup.ps1 -Remove` to unregister the helper and remove its configuration. This leaves the project folder and Python environment intact.
 
@@ -73,7 +73,7 @@ Use `offline_batch.py rebuild` to recompile registered Chrome files and compare 
 From a source checkout with Playwright Chromium installed, run this PowerShell command.
 
 ```powershell
-.\.venv\Scripts\python offline_batch.py sandbox "$env:LOCALAPPDATA\RotationAssistant\captures\adobe.com\001\flow.json"
+.\.venv\Scripts\python offline_batch.py sandbox "$env:LOCALAPPDATA\PasswordRotationAssistant\captures\adobe.com\001\flow.json"
 ```
 
 This command reads the file without registering a ledger entry. It uses a disposable offline context, projects recorded field identifiers and labels, and reproduces recorded navigation boundaries on intercepted origins. The page contains only the controls used by the recording. The sandbox never loads the site's scripts, request bodies, cookies or recorded password values into the page. Every field uses a disposable local marker. An unexpected request is aborted.
@@ -88,7 +88,7 @@ The daily run rechecks source files and replays each imported sequence once with
 
 `offline_batch.py import FILE.json` compiles the observations into a `rotation/1` control sequence and checks the entire route before adding it to SQLite. A normalized package is also accepted directly. Importing identical data twice is safe. A changed recording needs a distinct run ID. Use `offline_batch.py audit` to validate all imported recordings. The observations/1 compiler recognises a limited English vocabulary. It requires observed change success, a fresh context, rejection of the previous value, successful verification and sign-out. Unknown actions or missing results stop import.
 
-Use `.venv\Scripts\python offline_batch.py run` for the local daily check and `.venv\Scripts\python offline_batch.py report` for counts and gaps. The ledger lives in `%LOCALAPPDATA%\RotationAssistant\offline`. It maps 15 disposable local identities to each imported trace. Test values are protected with Windows DPAPI. A pending value after an ambiguous interruption excludes that identity from subsequent runs.
+Use `.venv\Scripts\python offline_batch.py run` for the local daily check and `.venv\Scripts\python offline_batch.py report` for counts and gaps. The ledger lives in `%LOCALAPPDATA%\PasswordRotationAssistant\offline`. It maps 15 disposable local identities to each imported trace. Test values are protected with Windows DPAPI. A pending value after an ambiguous interruption excludes that identity from subsequent runs.
 
 The browser displays inert controls derived from the recorded roles. A control pass tests state transitions and bookkeeping only. It cannot establish website compatibility, visual fidelity, generalisation or live rotation. Missing response branches stop the individual test. The standalone stress test uses a temporary ledger and contributes no daily results.
 
@@ -96,9 +96,9 @@ Each scheduled run also tests the pinned offline forms. The report separates `FO
 
 ### Live Toolshop check
 
-Run `.venv\Scripts\python toolshop_live.py` once from the source folder. This includes the SDK check. Approve Rotation Assistant SDK check in 1Password. The live test registers a disposable account on Practice Software Testing with fictional details and a random example.com address. It uses an isolated Playwright browser and the helper's actual password staging and save functions. It checks the old and saved passwords in a fresh browser session, then signs out. It removes the temporary vault item but leaves the disposable account on Toolshop.
+Run `.venv\Scripts\python toolshop_live.py` once from the source folder. This includes the SDK check. Approve Password Rotation Assistant SDK check in 1Password. The live test registers a disposable account on Practice Software Testing with fictional details and a random example.com address. It uses an isolated Playwright browser and the helper's actual password staging and save functions. It checks the old and saved passwords in a fresh browser session, then signs out. It removes the temporary vault item but leaves the disposable account on Toolshop.
 
-Find the private videos in `%LOCALAPPDATA%\RotationAssistant\captures\<run ID>`. Filter the helper log by the same attempt ID for the step outcomes and HTTP statuses. The videos can show account details. A failed run can leave partial videos. This test covers neither the Chrome side panel nor the 1Password toolbar.
+Find the private videos in `%LOCALAPPDATA%\PasswordRotationAssistant\captures\<run ID>`. Filter the helper log by the same attempt ID for the step outcomes and HTTP statuses. The videos can show account details. A failed run can leave partial videos. This test covers neither the Chrome side panel nor the 1Password toolbar.
 
 ### Chrome capture check
 
@@ -112,8 +112,8 @@ This checks recorded navigation documents offline. It does not run recorded acti
 
 ### Helper logs
 
-Run `.venv\Scripts\python rotation_sdk_check.py` from the source folder for a live SDK check. Approve the desktop prompt for Rotation Assistant SDK check. It creates a temporary login in the personal vault, stages a generated password, checks both fields, commits the update, reads it back and removes the temporary login. The check uses the helper's save code. It does not contact a website. If interrupted, check the personal vault for a remaining item titled “Rotation SDK check” with a random suffix.
+Run `.venv\Scripts\python rotation_sdk_check.py` from the source folder for a live SDK check. Approve the desktop prompt for Password Rotation Assistant SDK check. It creates a temporary login in the personal vault, stages a generated password, checks both fields, commits the update, reads it back and removes the temporary login. The check uses the helper's save code. It does not contact a website. If interrupted, check the personal vault for a remaining item titled “Password Rotation Assistant SDK check” with a random suffix.
 
-The helper writes newline-delimited JSON to `%LOCALAPPDATA%\RotationAssistant\rotation.jsonl`. It retains one previous file at 500 KiB. Random session and request references group events by helper process and request. Each event includes UTC time, version, elapsed milliseconds, stage, outcome and any classified failure or CLI exit code. Logs omit vault and login identifiers, URLs, titles, field values, raw exceptions and command output.
+The helper writes newline-delimited JSON to `%LOCALAPPDATA%\PasswordRotationAssistant\rotation.jsonl`. It retains one previous file at 500 KiB. Random session and request references group events by helper process and request. Each event includes UTC time, version, elapsed milliseconds, stage, outcome and any classified failure or CLI exit code. Logs omit vault and login identifiers, URLs, titles, field values, raw exceptions and command output.
 
 Follow authorization, listing, archived lookup, activation, active status, item retrieval, generation, recovery copy, password update and readback separately. Readback makes one more SDK request to compare the saved password with the generated value. Website observations have a `reddit_` prefix. The helper cannot see desktop unlock attempts or toolbar actions. It can identify a wrong passcode only when the CLI reports it explicitly. A start without an outcome is inconclusive. Only events observed during a run count as evidence.

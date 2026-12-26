@@ -11,7 +11,7 @@ from rotation_sandbox import Sandbox
 class AdobeControls(TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = Path(os.environ.get("LOCALAPPDATA", ".")) / "RotationAssistant/captures/adobe.com/001/flow.json"
+        cls.path = Path(os.environ.get("LOCALAPPDATA", ".")) / "PasswordRotationAssistant/captures/adobe.com/001/flow.json"
         if not cls.path.exists():
             raise SkipTest("Private recording unavailable")
         pw = sync_playwright().start()

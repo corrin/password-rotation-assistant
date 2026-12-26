@@ -14,13 +14,13 @@ import rotation_host as host
 async def temporary_login(attempt):
     with attempt.operation("sdk_authorize"):
         account = (attempt.path.parent / "account.txt").read_text(encoding="utf8")
-        client = await Client.authenticate(DesktopAuth(account), "Rotation Assistant SDK check", host.VERSION)
+        client = await Client.authenticate(DesktopAuth(account), "Password Rotation Assistant SDK check", host.VERSION)
     with attempt.operation("sdk_list_vaults"):
         vault, = [v for v in await client.vaults.list() if v.vault_type == VaultType.PERSONAL]
     original = host.generate_password(attempt)
     with attempt.operation("sdk_test_create"):
         login = await client.items.create(ItemCreateParams(
-            vaultId=vault.id, category=ItemCategory.LOGIN, title="Rotation SDK check " + token_hex(4),
+            vaultId=vault.id, category=ItemCategory.LOGIN, title="Password Rotation Assistant SDK check " + token_hex(4),
             fields=[ItemField(id="password", title="password", fieldType=ItemFieldType.CONCEALED,
                               value=original)]))
     key = vault.id, login.id
@@ -55,7 +55,7 @@ async def check(attempt, site=None):
 
 
 if __name__ == "__main__":
-    attempt = host.Attempt(Path(os.environ["LOCALAPPDATA"]) / "RotationAssistant")
+    attempt = host.Attempt(Path(os.environ["LOCALAPPDATA"]) / "PasswordRotationAssistant")
     try:
         with attempt.operation("sdk_test"):
             asyncio.run(check(attempt))

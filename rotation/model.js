@@ -66,12 +66,12 @@ export function draft(domain, reason, version) {
   return {
     title: reason + (domain ? " - "+domain : ""),
     body: ["Site: "+(domain || "Withheld"), "Stage: "+stage, "Problem: "+reason,
-      "Rotation Assistant "+version].join("\n")
+      "Password Rotation Assistant "+version].join("\n")
   };
 }
 
 export function issue(domain, reason, version) {
-  return "https://github.com/corrin/op-cleanup/issues/new?" +
+  return "https://github.com/corrin/password-rotation-assistant/issues/new?" +
     new URLSearchParams(draft(domain, reason, version));
 }
 

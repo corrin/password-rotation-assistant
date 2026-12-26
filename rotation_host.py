@@ -295,7 +295,7 @@ def send(data):
 
 
 async def serve():
-    root = Path(os.environ["LOCALAPPDATA"]) / "RotationAssistant"
+    root = Path(os.environ["LOCALAPPDATA"]) / "PasswordRotationAssistant"
     config = json.loads((root / "host.json").read_text(encoding="utf-8-sig"))
     if sys.argv[1] not in config["allowed_origins"]:
         return

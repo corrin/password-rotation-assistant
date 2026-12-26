@@ -54,7 +54,7 @@ test("only the reviewed draft goes to GitHub",()=>{
   for (const reason of reasons) {
     for (const name of ["","example.co.uk"]) {
       const url=new URL(issue(name,reason,"1.8.7"));
-      assert.equal(url.origin+url.pathname,"https://github.com/corrin/op-cleanup/issues/new");
+      assert.equal(url.origin+url.pathname,"https://github.com/corrin/password-rotation-assistant/issues/new");
       const preview=draft(name,reason,"1.8.7");
       assert.deepEqual(Object.fromEntries(url.searchParams),preview);
       assert.ok(preview.body.includes(reason));

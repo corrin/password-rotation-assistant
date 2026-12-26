@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
-ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RotationAssistant" / "offline" / "entry"
+ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PasswordRotationAssistant" / "offline" / "entry"
 CATALOGUE = json.loads(Path(__file__).with_name("rotation").joinpath("sites.json").read_text(encoding="utf8"))
 PAGES = {site["label"].lower(): site.get("observationUrl", site["settingsUrl"])
          for site in CATALOGUE.values() if "settingsUrl" in site}

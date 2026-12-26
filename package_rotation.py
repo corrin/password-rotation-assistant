@@ -11,11 +11,11 @@ FILES = ("LICENSE", "AGENTS.md", "CONTRIBUTING.md", "ROTATION.md", "ROTATION-BRI
 
 if __name__ == "__main__":
     version = json.loads((ROOT / "rotation/manifest.json").read_text(encoding="utf8"))["version"]
-    path = ROOT / f"RotationAssistant-{version}-windows.zip"
+    path = ROOT / f"PasswordRotationAssistant-{version}-windows.zip"
     prompt = (ROOT / "README.md").read_text(encoding="utf8").split("```text\n",1)[1].split("\n```",1)[0]
-    notes = ROOT / f"RotationAssistant-{version}-release.md"
+    notes = ROOT / f"PasswordRotationAssistant-{version}-release.md"
     notes.write_text(f"""Developer preview for Windows and Chrome. Start with a disposable login.
-Live end-to-end rotation remains unverified. [Coverage](https://github.com/corrin/op-cleanup/blob/v{version}/ROTATION-SITES.md)
+Live end-to-end rotation remains unverified. [Coverage](https://github.com/corrin/password-rotation-assistant/blob/v{version}/ROTATION-SITES.md)
 
 ## Try it with your AI assistant
 
@@ -23,7 +23,7 @@ Live end-to-end rotation remains unverified. [Coverage](https://github.com/corri
 {prompt}
 ```
 
-Keep credentials and recordings private. [Installation guide](https://github.com/corrin/op-cleanup/blob/v{version}/AGENTS.md)
+Keep credentials and recordings private. [Installation guide](https://github.com/corrin/password-rotation-assistant/blob/v{version}/AGENTS.md)
 """, encoding="utf8")
     with ZipFile(path, "w", ZIP_DEFLATED) as archive:
         for name in FILES:

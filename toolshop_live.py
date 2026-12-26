@@ -119,7 +119,7 @@ async def main(attempt):
 
 
 if __name__ == "__main__":
-    attempt = Attempt(Path(os.environ["LOCALAPPDATA"]) / "RotationAssistant")
+    attempt = Attempt(Path(os.environ["LOCALAPPDATA"]) / "PasswordRotationAssistant")
     print("Toolshop run", attempt.id, flush=True)
     try:
         with attempt.operation("toolshop_run"):

@@ -386,7 +386,7 @@ function connect() {
   $("start").hidden = true;
   const setup=()=>disconnect("Check the Windows helper setup.",true);
   const authorize=()=>disconnect("Open 1Password, sign in or unlock it, then retry.");
-  try { port = chrome.runtime.connectNative("com.opcleanup.rotation"); }
+  try { port = chrome.runtime.connectNative("com.passwordrotationassistant.rotation"); }
   catch { return setup(); }
   const active=port;
   active.onDisconnect.addListener(() => {

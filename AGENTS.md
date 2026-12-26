@@ -1,8 +1,8 @@
-# Rotation Assistant for Windows and Chrome
+# Password Rotation Assistant
 
 ## Install for a user
 
-1. Use the official [releases](https://github.com/corrin/op-cleanup/releases). Check that the source is corrin/op-cleanup and verify the Windows ZIP against its published SHA-256 digest before extraction. Keep the installation in a permanent, user-owned folder. For an update, retain the same folder and extension ID. Close the panel and finish any pending change first.
+1. Use the official [releases](https://github.com/corrin/password-rotation-assistant/releases). Check that the source is corrin/password-rotation-assistant and verify the Windows ZIP against its published SHA-256 digest before extraction. Keep the installation in a permanent, user-owned folder. For an update, retain the same folder and extension ID. Close the panel and finish any pending change first.
 2. Check Chrome, 1Password for Windows, its official browser extension and Python 3.12 with the Windows launcher. Install missing prerequisites from their official publishers with the user's agreement. Never ask for passwords, secret keys or MFA codes. The user unlocks 1Password and enables desktop SDK integration.
 3. In the extracted folder run the following in PowerShell. Preparation creates a local virtual environment and installs the pinned helper dependencies. It does not register a host or open a vault.
 

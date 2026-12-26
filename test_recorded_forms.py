@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 REVISION = "32e926277a1dd1df3bc4aa3656ee113d511682a1"
 BASE = f"https://raw.githubusercontent.com/duckduckgo/duckduckgo-autofill/{REVISION}/test-forms/"
-ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RotationAssistant/offline/forms"
+ROOT = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PasswordRotationAssistant/offline/forms"
 FILES = {
     "github_login.html": "3ab64217aaf10599cec34cea0b5289070d5ab0e15d1b0fc0427390e3e8097bce",
     "github_change-password.html": "dc3272a9b49b7bdf62ef06eef6d4f0540896768dcce18a0ee4b7fa8ace921858",

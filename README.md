@@ -1,29 +1,44 @@
-# Password Rotation Assistant for 1Password
+# Rotation Assistant for 1Password
 
-A free, independent Chrome side panel for Windows that helps you work through saved logins, starting with the website you have open.
+Work through saved logins in Chrome on Windows. Open a website to bring matching logins to the top of the queue.
 
-**Developer preview.** The helper can modify a selected 1Password login. Start with a disposable account. The offline test suite replays recorded actions for Reddit, GitHub and Adobe. Those tests do not establish that live password changes work on all three sites.
+**Developer preview.** Start with a disposable account. The Windows helper can edit a login. Real end-to-end rotation through the extension remains unverified on all three sites.
 
-[Installation and limitations](ROTATION.md) ? [Website coverage](ROTATION-SITES.md) ? [Development plan](ROTATION-PLAN.md)
+## Try it with your AI assistant
 
-## Help add website support
+Copy this prompt into an assistant that can use your computer.
 
-A useful first contribution is a description of one unfamiliar step. Read [Contributing](CONTRIBUTING.md) or open a [website compatibility report](https://github.com/corrin/op-cleanup/issues/new?template=website.yml). Keep recordings, credentials and logs private.
+```text
+Install Rotation Assistant from https://github.com/corrin/op-cleanup using its official release. Verify the installation and help me connect 1Password. Let me choose a website and try changing its password. If anything doesn't work, investigate the problem and help me prepare a public GitHub issue. Show me exactly what will be shared before submitting anything. Keep my credentials and account information private.
+```
+
+[Windows releases](https://github.com/corrin/op-cleanup/releases) · [Manual installation](ROTATION.md) · [Agent instructions](AGENTS.md)
+
+You choose the Chrome profile, approve access in 1Password and decide when to start. Never give your assistant a password or a verification code.
+
+## What can I try?
+
+| Website | Preview assistance | Offline action replay | Verified live rotation |
+|---|---|---|---|
+| Reddit | Change dialog and 1Password update for an existing signed-in session | Passed | Pending |
+| Adobe | Security page and guided identity check | Passed | Pending |
+| GitHub | Password settings and guided form | Passed | Pending |
+| Other websites | Opens the saved site for a manual change | Untested | Pending |
+
+[Detailed coverage](ROTATION-SITES.md) · [Development plan](ROTATION-PLAN.md)
+
+## Help your favourite site work
+
+1. **Report** the first step that differed. Open **Report a problem** or **Request support for this site** in the panel. Review the draft locally. You can leave out the domain.
+2. **Retest** a [fix awaiting confirmation](https://github.com/corrin/op-cleanup/issues?q=is%3Aissue+is%3Aopen+label%3A%22testing+needed%22) and reply on the issue.
+3. **Contribute** a [shared improvement](CONTRIBUTING.md) or pick a [good first issue](https://github.com/corrin/op-cleanup/labels/good%20first%20issue).
+
+[Search existing reports](https://github.com/corrin/op-cleanup/issues) · [Create a compatibility report](https://github.com/corrin/op-cleanup/issues/new?template=website.yml)
+
+GitHub issues are public. Keep recordings, credentials, screenshots and logs private. No telemetry. This independent project is unaffiliated with 1Password.
 
 ## Licence
 
 This project is licensed under the [GNU General Public License version 3 only](LICENSE) (`GPL-3.0-only`). Third-party dependencies retain their own licences. Donations are optional.
 
-## Original 1Password cleanup tools
-
-Set up once: `py -3.12 -m venv .venv` then `.venv\Scripts\python -m pip install -r requirements.txt`.
-
-`data\` holds the inventory, DNS results, reports and completed CSV files; `export\` holds a 1PUX export while it is needed. Both are git-ignored because they hold private account data, and the repo is public: check `git status` before committing.
-
-From this project directory, run `.venv\Scripts\python audit.py` to rebuild both reports from local data. Run `Review.cmd` to refresh the inventory and DNS checks and open the report. The refresh requires 1Password authorization and sends domain names to the DNS resolver.
-
-`Review.cmd` also reads Login and Password items to compare passwords. Passwords stay in memory; `inventory.json` stores only a same-password label, the lowest item ID sharing that password. The report's Keep, Delete and Decide flags group copies of one account per site, including URL-less items matched by title (for example "Ebay" to ebay.com). Rules and tests are in `dupes.py` and `test_dupes.py`; run `.venv\Scripts\python -m unittest test_dupes`.
-
-For real password dates, export each account as 1PUX from the 1Password app (sidebar ellipsis > Export) into `export\`, run `.venv\Scripts\python audit.py fetch history dns`, then delete the export. The history step also compares current passwords from the export, so `passwords` (a second read of the vault) is only needed without one. A later refresh without `history` drops the dates, because `fetch` rebuilds the inventory. The file holds every password in plain text. The step keeps only each item's password-set date and the IDs of copies holding a password it replaced.
-
-Run `.venv\Scripts\python tag_results.py --count` for live read-only counts. See [Tag results](Tag-results.md) for the importer.
+[Original cleanup utilities](CLEANUP.md)

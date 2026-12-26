@@ -16,3 +16,6 @@ private-recordings/
 *.webm
 *.trace.gz
 RotationAssistant-*-windows.zip
+
+!rotation/signals.json
+RotationAssistant-*-release.md

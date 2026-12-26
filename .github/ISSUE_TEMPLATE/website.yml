@@ -1,5 +1,6 @@
 name: Website compatibility
 description: Describe a missing step or an unfamiliar form without sharing private data.
+labels: ["compatibility request"]
 body:
   - type: markdown
     attributes:

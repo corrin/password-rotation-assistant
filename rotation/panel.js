@@ -1,6 +1,7 @@
-import {destination, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
+import {destination, draft, publicDomain, issue, order, reasons, webHost, matchingSite, makeDirectory, related, assistChange, signInSignal} from "./model.js";
 
 const $ = id => document.getElementById(id);
+const signals = await (await fetch("signals.json")).json();
 const catalogue = await (await fetch("sites.json")).json();
 $("ext").textContent = chrome.runtime.id;
 const version = chrome.runtime.getManifest().version;
@@ -82,7 +83,7 @@ function verifyLogin(tabId,item,origin,user=null) {
       const tab=await chrome.tabs.get(tabId);
       if (watch!==task || !tab.active || tab.status==="loading") return;
       if (!accepts(tab.url)) return end("Sign-in left the approved site. Verification stopped.");
-      const [reply]=await chrome.scripting.executeScript({target:{tabId},func:signInSignal,args:[task.token,user]});
+      const [reply]=await chrome.scripting.executeScript({target:{tabId},func:signInSignal,args:[task.token,user,signals]});
       if (watch!==task) return;
       if (reply.result==="warning") return end("Sign-in warning detected. Check the site.");
       if (reply.result==="password" && task.submitted && !task.waiting) task.waiting=Date.now();
@@ -90,7 +91,7 @@ function verifyLogin(tabId,item,origin,user=null) {
       if (reply.result==="authenticated" && task.submitted && new URL(tab.url).origin===origin) {
         if (origin==="https://www.reddit.com") port.postMessage({action:"reddit_event",stage:"signin_observed"});
         stopWatch();
-        await save(item,{status:"Verified",verified:Date.now(),reason:""},true);
+        await save(item,{status:"Sign-in observed",verified:Date.now(),reason:""},true);
       }
     } catch {end("Could not observe sign-in. This login remains unverified.");}
     finally {task.busy=false;}
@@ -100,7 +101,7 @@ function verifyLogin(tabId,item,origin,user=null) {
 function watchChange(tabId,i,rule) {
   stopWatch();
   const {origin}=new URL(rule.settingsUrl);
-  const label=rule.name==="reddit.com" ? "Reddit" : "Adobe";
+  const label=rule.label;
   const task = watch = {tabId,item:i,origin,label,attempt:crypto.randomUUID(),opened:false,busy:false,started:Date.now()};
   const halt = reason => {
     if (watch!==task) return;
@@ -118,12 +119,20 @@ function watchChange(tabId,i,rule) {
       if (watch!==task) return;
       if (!tab.active || tab.status==="loading") return;
       if (new URL(tab.url).origin!==origin) {
+        if (rule.identityHosts?.includes(webHost(tab.url)) && new URL(tab.url).protocol==="https:") {
+          const [view]=await chrome.scripting.executeScript({target:{tabId},func:()=>Array.from(
+            document.querySelectorAll("input[type=password]")).filter(el=>el.getClientRects().length).length});
+          if (task!==watch) return;
+          if (view.result>=2) task.formSeen=true;
+          if ($("hint")) $("hint").textContent="Complete the identity check and password update with 1Password.";
+          return;
+        }
         if (task.opened || rule.name!=="adobe.com" || !webHost(tab.url).endsWith(".adobe.com")) return halt("Left settings. Password change unconfirmed.");
         if ($("hint")) $("hint").textContent="Complete Adobe sign-in with 1Password. Waiting for account.adobe.com.";
         return;
       }
       const [result]=await chrome.scripting.executeScript({
-        target:{tabId},func:assistChange,args:[!task.opened,rule.name,task.attempt]
+        target:{tabId},func:assistChange,args:[!task.opened,rule.name,task.attempt,null,signals]
       });
       if (task!==watch) return;
       let signal=result.result;
@@ -196,7 +205,7 @@ function watchChange(tabId,i,rule) {
         return halt("Could not find the password control. Check the signed-in account.");
       const hints={submitted:"Waiting for Reddit to confirm the change…",current:"Fill your current password with 1Password and continue.",
         new:"Check the account and save the new password in 1Password before submitting.",
-        manual:"In Adobe’s Password section, choose Change.",
+        manual:rule.note || "In Adobe’s Password section, choose Change.",
         opened:label==="Adobe" ? "Complete Adobe’s identity check." : "Opening Reddit’s password form…"};
       if (hints[signal] && $("hint")) $("hint").textContent=hints[signal];
     } catch { halt("Cannot monitor the settings tab. Password change unconfirmed."); }
@@ -208,7 +217,7 @@ let host = "", choice, saving = false, epoch=0;
 const ongoing = i => ["In progress","Awaiting verification"].includes(state(i).status);
 const siteOf = i => (!ongoing(i) && matchingSite(i,host)) ||
   i.sites.find(s=>selected(s,state(i))) || i.sites[state(i).siteIndex || 0] || i.sites[0];
-const status = i => state(i).status || (ruleOf(siteOf(i)).status === "Unsupported" ? "Unsupported" : "Pending");
+const status = i => state(i).status==="Verified" ? "Sign-in observed" : state(i).status || (ruleOf(siteOf(i)).status === "Unsupported" ? "Unsupported" : "Pending");
 const date = value => new Date(value).toLocaleDateString();
 const open = url => chrome.tabs.create({url});
 function el(parent, tag, text) {
@@ -367,18 +376,24 @@ async function save(i, change, advance=false) {
     return false;
   } finally { saving=false; }
 }
-function report(card, i, site) {
+function report(card, domain, initial, item) {
   const box = el(card,"details","");
-  el(box,"summary","Report problem");
+  el(box,"summary",initial===reasons[0] ? "Request support for this site" : "Report a problem");
   const reason = select(box,"Problem",reasons);
-  button(box,"Keep private · Needs attention",()=>save(i,{status:"Needs attention",reason:reason.value},true));
-  if (!site?.domain || webHost(site.url)!==site.domain || site.domain.split(".").length!==2) return;
-  const preview = el(box,"p","");
-  (reason.onchange = () => {
-    preview.textContent = "Public GitHub draft · " + site.domain + " · " + reason.value + " · v" + version +
-      ". Opening sends these details to GitHub. Submitting there links your profile to this site. Only share public domains.";
-  })();
-  button(box,"Open public draft on GitHub",()=>open(issue(site.domain,reason.value,version)));
+  reason.value=initial;
+  const include=publicDomain(domain) ? select(box,"Site",["Withhold site",domain]) : null;
+  const preview=el(box,"pre","");
+  const site=()=>include?.selectedIndex===1 ? domain : "";
+  function update() {
+    const data=draft(site(),reason.value,version);
+    preview.textContent=data.title+"\n\n"+data.body;
+  }
+  reason.onchange=update;
+  if (include) include.onchange=update;
+  update();
+  el(box,"p","Opening sends this draft to GitHub and puts it in browser history. Add optional details there. Submit only if you want it public under your GitHub name. Never attach recordings or passwords.");
+  button(box,"Open public draft on GitHub",()=>open(issue(site(),reason.value,version)));
+  if (item) button(box,"Keep on this device",()=>save(item,{status:"Needs attention",reason:reason.value},true));
 }
 function choose(i) {
   choice = i.key;
@@ -442,7 +457,7 @@ function draw(i, matches) {
   el(card,"h1",i.title);
   if (!site) el(card,"strong","No website saved");
   else if (!matches.includes(i)) el(card,"strong",webHost(site.url));
-  el(card,"p","Modified "+date(i.modified)+(s.verified ? " · Verified "+date(s.verified) : ""));
+  el(card,"p","Modified "+date(i.modified)+(s.verified ? " · Sign-in observed "+date(s.verified) : ""));
   if (i.archived) el(card,"p",i.canActivate
     ? "Unarchiving with the CLI can erase the username, notes and other fields."
     : "This login is archived. Restore it in 1Password for Windows, then check again.");
@@ -455,7 +470,7 @@ function draw(i, matches) {
     el(review,"p","Current item …"+i.id.slice(-6)+". Compare in 1Password before grouping. Only the queue changes.");
     for (const peer of peers) {
       entry(review,peer,()=>choose(peer));
-      if (!ongoing(i) && !ongoing(peer) && !["Duplicate","Verified"].includes(step) && status(peer)!=="Duplicate")
+      if (!ongoing(i) && !ongoing(peer) && !["Duplicate","Sign-in observed"].includes(step) && status(peer)!=="Duplicate")
         button(review,"Hide current as duplicate of …"+peer.id.slice(-6),()=>save(i,{status:"Duplicate",duplicateOf:peer.key,reason:"Grouped with …"+peer.id.slice(-6)},true));
     }
   }
@@ -497,18 +512,23 @@ function draw(i, matches) {
   }
   if (watch?.locked) return;
   if (ongoing(i)) button(options,"Cancel rotation",()=>{stopWatch();save(i,{status:"Pending",reason:""});});
+  if (!watch && site && (matches.includes(i) || choice===i.key || ongoing(i) || !host)) {
+    const initial = s.observed ? "Verification failed" : s.started ? "Password update failed" :
+      rule.status==="Assisted" ? "Other incompatibility" : reasons[0];
+    report(card,site.domain,initial,i);
+  }
   card.append(options);
   button(options,"Skip this login",()=>save(i,{status:"Skipped",reason:""},true));
-  report(options,i,site);
+
 }
 
 function render() {
   if (!port || $("queue").hidden) return;
   const visible=order(items,$("sort").value,host);
   const active=visible.filter(i=>["Pending","In progress","Awaiting verification"].includes(status(i)));
-  const verified=visible.filter(i=>status(i)==="Verified").length;
+  const verified=visible.filter(i=>status(i)==="Sign-in observed").length;
   const total=visible.filter(i=>status(i)!=="Duplicate").length;
-  $("count").textContent=verified+" / "+total+" verified · "+active.length+" remaining";
+  $("count").textContent=verified+" / "+total+" sign-ins observed · "+active.length+" remaining";
   $("meter").max=total||1;
   $("meter").value=verified;
   const query=$("search").value.toLowerCase(), filter=$("filter").value;
@@ -521,6 +541,12 @@ function render() {
   if (watch && (watch.item!==chosen || !ongoing(chosen))) stopWatch();
   const card=$("card");
   card.replaceChildren();
+  if (host && !watch && !matches.length && !choice && !query && filter==="Active" && !(chosen && ongoing(chosen))) {
+    const known = items.some(i=>matchingSite(i,host));
+    el(card,"small",known ? "No active match for this tab" : "No matching login for this tab");
+    if (!known) report(card,host.split(":")[0], "No matching login");
+    if (chosen) el(card,"p","Next in your queue");
+  }
   if (chosen) draw(chosen,matches);
   else el(card,"p",items.length ? "No matching logins in this view." : "No active logins in this account.");
   $("list").replaceChildren();

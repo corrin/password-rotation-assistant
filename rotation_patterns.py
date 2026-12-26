@@ -1,9 +1,13 @@
 """Compile value-free Playwright QA observations into inert control recordings."""
 import json
+from pathlib import Path
 import re
 from time import monotonic
 
 from rotation_operations import Unrecorded, controls, words, BUTTONS, classify
+
+
+SIGNALS = json.loads(Path(__file__).with_name("rotation").joinpath("signals.json").read_text(encoding="utf8"))
 
 
 def describe(locator):
@@ -72,7 +76,7 @@ def compile_actions(data):
                 raise Unrecorded(f"action {i} unknown sign-in outcome")
             managing = True
         elif button == "change-password-submit":
-            if not re.search(r"\bpassword (?:has been |was |is )?(?:successfully )?(?:changed|updated|reset)\b", result):
+            if not re.fullmatch(SIGNALS["changed"], action["result"].strip(), re.I):
                 raise Unrecorded(f"action {i} unknown change outcome")
             branch, markers = "matched", ["changed"]
         elif button == "nav-sign-out":

@@ -47,3 +47,34 @@ test("current site leads without disturbing sort order",()=>{
   assert.equal(order(list,"old").length,2);
   assert.equal(order(list,"old")[0].title,"Adobe");
 });
+
+import {draft} from "./rotation/model.js";
+
+test("only the reviewed draft goes to GitHub",()=>{
+  for (const reason of reasons) {
+    for (const name of ["","example.co.uk"]) {
+      const url=new URL(issue(name,reason,"1.8.7"));
+      assert.equal(url.origin+url.pathname,"https://github.com/corrin/op-cleanup/issues/new");
+      const preview=draft(name,reason,"1.8.7");
+      assert.deepEqual(Object.fromEntries(url.searchParams),preview);
+      assert.ok(preview.body.includes(reason));
+      assert.ok(!preview.body.includes("undefined"));
+      if (!name) assert.match(preview.body,/Withheld/);
+    }
+  }
+  for (const value of ["example.com/path","a@b.com","127.0.0.1","example.com?user=x","example.com#token","localhost"]) {
+    assert.throws(()=>issue(value,reasons[0],"1.8.7"));
+  }
+  assert.throws(()=>issue("example.com","account data","1.8.7"));
+  assert.throws(()=>issue("example.com",reasons[0],"1.8.7&secret"));
+});
+
+test("settings and release metadata agree",async()=>{
+  const release=JSON.parse(await readFileSync("rotation/manifest.json","utf8"));
+  assert.ok(readFileSync("rotation_host.py","utf8").includes('VERSION = "' + release.version + '"'));
+  assert.equal(lookup("github.com").settingsUrl,"https://github.com/settings/security");
+  const signals=JSON.parse(readFileSync("rotation/signals.json","utf8"));
+  const changed=new RegExp(signals.changed,"i");
+  assert.ok(changed.test("Password changed successfully."));
+  assert.ok(!changed.test("Password was not changed."));
+});

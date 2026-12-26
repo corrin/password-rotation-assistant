@@ -1,7 +1,11 @@
-export const reasons = [
-  "Cannot find password settings", "Autofill unavailable", "Generator unavailable",
-  "Password update failed", "Verification failed", "SSO or passwordless", "Other incompatibility"
-];
+const stages = {
+  "Site support requested":"Compatibility", "No matching login":"Site matching",
+  "Cannot sign in":"Sign-in", "Cannot find password settings":"Settings",
+  "Autofill unavailable":"Fill", "Generator unavailable":"Generation",
+  "Password update failed":"Password change", "Verification failed":"Verification",
+  "SSO or passwordless":"Authentication", "Other incompatibility":"Other"
+};
+export const reasons = Object.keys(stages);
 
 export function destination(site, rule) {
   return rule.settingsUrl || site.url;
@@ -43,14 +47,25 @@ export function related(a,b) {
     (s.domain && s.domain===t.domain)));
 }
 
+export function publicDomain(value) {
+  return typeof value==="string" && value.length<=253 &&
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value);
+}
+
+export function draft(domain, reason, version) {
+  if ((domain!=="" && !publicDomain(domain)) || !reasons.includes(reason) ||
+      !/^\d+(?:\.\d+){2}$/.test(version)) throw Error("Invalid report");
+  const stage = stages[reason];
+  return {
+    title: reason + (domain ? " - "+domain : ""),
+    body: ["Site: "+(domain || "Withheld"), "Stage: "+stage, "Problem: "+reason,
+      "Rotation Assistant "+version].join("\n")
+  };
+}
+
 export function issue(domain, reason, version) {
-  if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(domain) || !reasons.includes(reason))
-    throw Error("This site cannot be reported.");
-  const params = new URLSearchParams({
-    title: "Compatibility: " + domain,
-    body: [domain, reason, "Rotation Assistant " + version].join("\n")
-  });
-  return "https://github.com/corrin/op-cleanup/issues/new?" + params;
+  return "https://github.com/corrin/op-cleanup/issues/new?" +
+    new URLSearchParams(draft(domain, reason, version));
 }
 
 export function order(items, mode, host="") {
@@ -65,13 +80,14 @@ export function order(items, mode, host="") {
 }
 
 // Chrome serializes this function into the isolated world of the selected tab.
-export function assistChange(mayOpen, site, token, change) {
+export function assistChange(mayOpen, site, token, change, signals) {
   const reddit=site==="reddit.com";
   if (reddit ? location.origin!=="https://www.reddit.com" || !/^\/settings\/?$/.test(location.pathname)
+             : site==="github.com" ? location.origin!=="https://github.com" || !/^\/settings\/security\/?$/.test(location.pathname)
              : site!=="adobe.com" || location.origin!=="https://account.adobe.com" || !/^\/security\/?$/.test(location.pathname))
     return "away";
   const roots=[document];
-  if (reddit) for (const root of roots)
+  for (const root of roots)
     for (const el of root.querySelectorAll("*")) if (el.shadowRoot) roots.push(el.shadowRoot);
   const all=selector=>roots.flatMap(root=>[...root.querySelectorAll(selector)]);
   const visible = el => el.getClientRects().length && getComputedStyle(el).visibility==="visible";
@@ -81,7 +97,7 @@ export function assistChange(mayOpen, site, token, change) {
   if (messages.some(t=>/password (?:change failed|was not changed)|could(?:n.t| not) (?:change|update) (?:your )?password/i.test(t))) return "rejected";
   if (all("input[type=password][aria-invalid=true]").some(visible) ||
       messages.some(t=>/error|failed|unable to|try again|too many|denied|does not match|invalid|something went wrong/i.test(t))) return "error";
-  if (messages.some(t=>/^(?:your )?password (?:has been |was )?(?:successfully )?(?:changed|updated)(?: successfully)?[.!]?$/i.test(t))) return reddit && !(globalThis.changeToken===token && globalThis.changeSubmitted) ? "unknown" : "success";
+  if (signals && messages.some(t=>new RegExp(signals.changed,"i").test(t))) return reddit && !(globalThis.changeToken===token && globalThis.changeSubmitted) ? "unknown" : "success";
   if (notices.some(el=>el.getAttribute("role")==="alert" && el.textContent.trim())) return "alert";
   const fields = all('input[type=password]').filter(visible);
   if (reddit && (fields.length || all("#password-rpl-modal-card").some(visible))) {
@@ -135,6 +151,7 @@ export function assistChange(mayOpen, site, token, change) {
     })();
   }
   if (fields.length) return fields.length>1 || fields[0].autocomplete==="new-password" ? "new" : "current";
+  if (site==="github.com") return "manual";
   if (!mayOpen || all('dialog,[role=dialog]').some(visible)) return "waiting";
   const buttons = all('button').filter(b=>{
     if (!visible(b) || b.disabled || b.form || b.closest("form") || b.getAttribute("aria-disabled")==="true") return false;
@@ -152,9 +169,9 @@ export function assistChange(mayOpen, site, token, change) {
 }
 
 // The isolated script reports events only. No form values or page text leave the tab.
-export function signInSignal(token, user) {
+export function signInSignal(token, user, signals) {
   const roots=[document];
-  if (location.origin==="https://www.reddit.com") for (const root of roots)
+  for (const root of roots)
     for (const el of root.querySelectorAll("*")) if (el.shadowRoot) roots.push(el.shadowRoot);
   const visible = el => el.getClientRects().length && getComputedStyle(el).visibility==="visible";
   const shown = selector => roots.flatMap(root=>[...root.querySelectorAll(selector)]).filter(visible);
@@ -189,7 +206,7 @@ export function signInSignal(token, user) {
   if (passwords.length || shown('input[autocomplete=one-time-code]').length) return "unknown";
   if (user) return roots.some(root=>[...root.querySelectorAll("shreddit-app[username]")].some(app=>app.getAttribute("username").toLowerCase()===user) ||
     [...root.querySelectorAll('header a[href], a[href*="/user/"][href*="/communities"]')].some(a=>a.origin===location.origin && (a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user || (a.textContent.trim()==="Manage Communities" && a.pathname.toLowerCase().replace(/\/$/,"")==="/user/"+user+"/communities")))) ? "authenticated" : "unknown";
-  if (shown('button,a,[role=menuitem]').some(el=>/^(sign out|log out|logout)$/i.test((el.getAttribute("aria-label")||el.textContent).trim())))
+  if (signals && shown('button,a,[role=menuitem]').some(el=>new RegExp(signals.signedOut,"i").test((el.getAttribute("aria-label")||el.textContent).trim())))
     return "authenticated";
   return "unknown";
 }

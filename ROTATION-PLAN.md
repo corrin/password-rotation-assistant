@@ -67,3 +67,17 @@ Count each account once per local calendar day, after fresh verification. Preser
 **B — Unattended operation.** Run the offline suite on at least 15 isolated test identities. Require 10 verified simulated rotations on each of seven consecutive local calendar days. Check interrupted runs, duplicate launches, midnight rollover, missing evidence between successes and zero external traffic. Exercise a deliberately insufficient pool separately and verify the shortfall.
 
 Report live verifications, stateful offline passes and component checks separately. Neither gate can be satisfied by counting the same recorded sequence as multiple websites. See the [site tracker](ROTATION-SITES.md) for current evidence.
+
+## Public release gate
+
+Keep the build local until each site has an authorised live acceptance result. Use a separate real test login per site. A tester selects one item and clicks Change password. Allow only Chrome permission prompts, 1Password approval and required site identity checks. Record the build, public site, outcome and number of additional interactions. Never attach raw captures.
+
+| Site | Site accepted change | Correct item saved and read back | Fresh sign-in confirmed for same account | Extra interactions |
+|---|---|---|---|---|
+| Reddit | Pending | Pending | Pending | Unmeasured |
+| Adobe | Pending | Pending | Pending | Unmeasured |
+| GitHub | Pending | Pending | Pending | Unmeasured |
+
+A manual change, a modified timestamp or an observed session alone cannot pass. If a change may have succeeded, keep the session open, retain recovery information and resolve the saved credential before repeating the test. Demonstrate the passing workflow using a disposable account with identifying information excluded.
+
+Before promotion, verify the README prompt from a clean Windows account, install and remove the released package, confirm the issue preview in two interactions, and have an outside contributor reproduce a test. Publish the versioned source and Windows archive with the generated release notes only after these checks. Report installation success through voluntary tester confirmations.

@@ -26,3 +26,10 @@ Install Node.js to run the JavaScript tests. The offline tests require no vault 
 5. Review the staged changes for personal information. Submit a focused pull request with the failure, the change and the checks you ran.
 
 For a first contribution, look for a missing field label, an ambiguous control or a confusing error message. A useful report can be as short as "The current password appears on its own page before the two new password fields."
+
+## Maintainer workflow
+
+1. Check whether the public domain and failed step already have an issue. Link related reports. Use **compatibility request** for new sites and **confirmed problem** after reproducing a failure.
+2. Add **good first issue** when the report includes a focused, independently testable task. Link the pull request back to the issue. Keep test credentials, private logs and browser exports off GitHub.
+3. After merging a fix, mark it **testing needed** and invite the reporter to retest the named build. Only mark **verified fix** after independent confirmation. Record whether the evidence is a component check, offline sequence or a live result.
+4. Credit contributors by public handle in release notes with their permission. Check download counts, distinct reporters, resolved reports and external pull requests in GitHub. Count verified sites separately. Do not collect installation or vault telemetry.

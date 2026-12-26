@@ -1,0 +1,4 @@
+{
+  "changed": "^(?:your )?password (?:has been |was )?(?:successfully )?(?:changed|updated)(?: successfully)?[.!]?$",
+  "signedOut": "^(?:sign out|log out|logout)$"
+}

@@ -75,7 +75,23 @@ function verifyLogin(tabId,item,origin,user=null) {
     message(reason);
     render();
   }
-  task.timeout=setTimeout(()=>end("No fresh sign-in detected. This login remains unverified."),180000);
+  const limit=180000, expire=()=>end("No fresh sign-in detected. This login remains unverified.");
+  task.remaining=limit;
+  task.deadline=Date.now()+limit;
+  task.timeout=setTimeout(expire,limit);
+  const pause=()=>{
+    if (!task.deadline) return;
+    task.remaining=Math.max(30000,task.deadline-Date.now());
+    task.deadline=0;
+    clearTimeout(task.timeout);
+    task.timeout=null;
+  };
+  const resume=()=>{
+    if (task.deadline) return;
+    task.remaining=Math.max(30000,task.remaining || 30000);
+    task.deadline=Date.now()+task.remaining;
+    task.timeout=setTimeout(expire,task.remaining);
+  };
   task.interval=setInterval(async()=>{
     if (task.busy) return;
     task.busy=true;
@@ -86,8 +102,26 @@ function verifyLogin(tabId,item,origin,user=null) {
       const [reply]=await chrome.scripting.executeScript({target:{tabId},func:signInSignal,args:[task.token,user,signals]});
       if (watch!==task) return;
       if (reply.result==="warning") return end("Sign-in warning detected. Check the site.");
+      if (reply.result==="challenge") {
+        if (!task.challenge) {
+          task.challenge=true;
+          task.waiting=0;
+          pause();
+          message("Complete the verification step in the site tab. This login remains unverified.");
+          render();
+        }
+        return;
+      }
+      if (task.challenge) {
+        task.challenge=false;
+        if (reply.result==="password") task.submitted=false;
+        task.waiting=0;
+        resume();
+        message("");
+        render();
+      }
       if (reply.result==="password" && task.submitted && !task.waiting) task.waiting=Date.now();
-      if (reply.result==="password" && Date.now()-task.waiting>5000) return end("Sign-in did not complete. Check the website.");
+      if (reply.result==="password" && task.waiting && Date.now()-task.waiting>5000) return end("Sign-in did not complete. Check the website.");
       if (reply.result==="authenticated" && task.submitted && new URL(tab.url).origin===origin) {
         if (origin==="https://www.reddit.com") port.postMessage({action:"reddit_event",stage:"signin_observed"});
         stopWatch();
@@ -102,7 +136,9 @@ function watchChange(tabId,i,rule) {
   stopWatch();
   const {origin}=new URL(rule.settingsUrl);
   const label=rule.label;
-  const task = watch = {tabId,item:i,origin,label,attempt:crypto.randomUUID(),opened:false,busy:false,started:Date.now()};
+  const task = watch = {tabId,item:i,origin,label,attempt:crypto.randomUUID(),opened:false,busy:false,started:Date.now(),paused:0,challengeAt:0};
+  const hold=()=>{ if (!task.challengeAt) task.challengeAt=Date.now(); };
+  const release=()=>{ if (task.challengeAt) { task.paused+=Date.now()-task.challengeAt; task.challengeAt=0; } };
   const halt = reason => {
     if (watch!==task) return;
     stopWatch();
@@ -112,7 +148,7 @@ function watchChange(tabId,i,rule) {
   task.halt=halt;
   task.interval=setInterval(async()=>{
     if (task!==watch || task.busy) return;
-    if (Date.now()-task.started>180000) return halt("Timed out. Password change unconfirmed.");
+    if (!task.challengeAt && Date.now()-task.started-task.paused>180000) return halt("Timed out. Password change unconfirmed.");
     task.busy=true;
     try {
       const tab=await chrome.tabs.get(tabId);
@@ -122,10 +158,21 @@ function watchChange(tabId,i,rule) {
         const route=rule.name==="adobe.com" ? adobeRoute(tab.url,rule,task) : "away";
         if (route==="sign-in") {
           task.signingIn=true;
-          if ($("hint")) $("hint").textContent="Sign in to Adobe with 1Password. Keep this tab open.";
+          const [signin]=await chrome.scripting.executeScript({
+            target:{tabId},func:signInSignal,args:[task.attempt,null,signals]
+          });
+          if (watch!==task) return;
+          if (signin?.result==="challenge") {
+            hold();
+            if ($("hint")) $("hint").textContent="Complete Adobe’s verification step, then keep this tab open.";
+          } else {
+            release();
+            if ($("hint")) $("hint").textContent="Sign in to Adobe with 1Password. Keep this tab open.";
+          }
           return;
         }
         if (route==="change") {
+          release();
           const phase=task.phase;
           const [view]=await chrome.scripting.executeScript({target:{tabId},func:adobeStep,args:[phase]});
           if (watch!==task || view.result==="waiting") return;
@@ -155,6 +202,7 @@ function watchChange(tabId,i,rule) {
       }
       if (task.signingIn) {
         task.signingIn=false;
+        release();
         task.started=Date.now();
       }
       const [result]=await chrome.scripting.executeScript({
@@ -519,7 +567,8 @@ function draw(i, matches) {
     el(card,"p","Add a website in 1Password to change this password.");
   } else if (watch?.item===i) {
     if (watch.token) {
-      if (["reddit.com","adobe.com"].includes(rule.name)) el(card,"p","Password changed and saved in 1Password. Watching for a fresh sign-in to verify it.");
+      if (watch.challenge) el(card,"p","Complete the verification step in the site tab. Watching for a fresh sign-in to verify it…");
+      else if (["reddit.com","adobe.com"].includes(rule.name)) el(card,"p","Password changed and saved in 1Password. Watching for a fresh sign-in to verify it.");
       else el(card,"p",(s.observed ? "Site reported success. " : "")+
         "Sign out and sign back in using the new password. Watching for a fresh sign-in…");
     } else {

@@ -47,6 +47,24 @@ class AdobeSignIn(unittest.TestCase):
         page = self.open("https://account.adobe.com/security", "<button>Sign out</button>")
         self.assertEqual(self.signal(page, "token", "case@example.invalid", SIGNALS), "unknown")
 
+    def test_adobe_verification_code_is_reported_as_a_challenge(self):
+        for field in (
+            '<input autocomplete="one-time-code" inputmode="numeric">',
+            '<label>Email verification code <input id="EmailVerificationCode" inputmode="numeric"></label>',
+            '<input type="tel" name="security_code" aria-label="Security code">',
+        ):
+            with self.subTest(field=field):
+                page = self.open("https://auth.services.adobe.com/en_US/deeplink.html", f"""
+                    <h1>Check your email</h1>
+                    {field}
+                """)
+                self.assertEqual(self.signal(page, "token", "case@example.invalid", SIGNALS), "challenge")
+
+        page = self.open("https://auth.services.adobe.com/en_US/deeplink.html", """
+            <input autocomplete="one-time-code" disabled>
+        """)
+        self.assertEqual(self.signal(page, "token", "case@example.invalid", SIGNALS), "unknown")
+
     def test_adobe_password_page_observes_a_trusted_continue_click(self):
         for url in ("https://account.adobe.com/", "https://auth.services.adobe.com/en_US/deeplink.html"):
             with self.subTest(url=url):

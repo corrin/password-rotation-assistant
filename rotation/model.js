@@ -193,6 +193,13 @@ export function signInSignal(token, user, signals) {
   const shown = selector => roots.flatMap(root=>[...root.querySelectorAll(selector)]).filter(visible);
   if (shown('[role=alert],[aria-invalid=true]').length) return "warning";
   const passwords = shown('input[type=password]');
+  if (!passwords.length && shown('input').some(el=>{
+    const type=(el.type || "text").toLowerCase();
+    if (!["text","tel","number",""].includes(type) || el.disabled || el.readOnly) return false;
+    if (/one-time-code|one-time-password/i.test(el.autocomplete || "")) return true;
+    return /verification[\s_-]*code|security[\s_-]*code|one[\s_-]*time[\s_-]*(?:code|password)|\botp\b/i.test(
+      [el.id,el.name,el.getAttribute("aria-label"),el.placeholder].filter(Boolean).join(" "));
+  })) return "challenge";
   if (passwords.length===1 && passwords[0].autocomplete!=="new-password") {
     const form=passwords[0].form;
     let control=form?.method==="post" ? form : null;
@@ -225,7 +232,7 @@ export function signInSignal(token, user, signals) {
     }
     return "password";
   }
-  if (passwords.length || shown('input[autocomplete=one-time-code]').length) return "unknown";
+  if (passwords.length) return "unknown";
   if (user) {
     if (location.origin==="https://account.adobe.com") {
       const labels=shown('account-menu-trigger,header [aria-label],[data-testid="account-email"],[data-testid="email"]')
